@@ -1,0 +1,2 @@
+-- Missão 8: uma linha por captura, com as colunas captura e valor_milhoes, em ordem.
+-- valor_milhoes é a soma de valor_final da captura, em milhões de reais, com 1 casa.

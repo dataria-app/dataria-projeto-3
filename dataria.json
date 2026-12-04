@@ -1,0 +1,191 @@
+{
+  "projeto": 3,
+  "banco": "dados/fornecedores_es.duckdb",
+  "arquivos": [
+    "README.md",
+    "requirements.txt",
+    "constraints.txt",
+    "consulta.py",
+    "dataria.py",
+    "pipeline.py",
+    "sql/01_staging.sql",
+    "sql/02_limpar.sql",
+    "sql/03_retrato.sql",
+    "sql/04_historico.sql",
+    "sql/05_fato.sql",
+    "sql/06_grafico.sql",
+    "sql/perguntas.sql"
+  ],
+  "missoes": [
+    {
+      "ordem": 1,
+      "titulo": "Prepare o ambiente",
+      "bibliotecas": ["duckdb", "requests", "matplotlib"],
+      "valores": [
+        {
+          "consulta": "SELECT date_diff('day', DATE '2022-07-12', DATE '2026-12-04') AS dias"
+        }
+      ]
+    },
+    {
+      "ordem": 2,
+      "titulo": "Baixe as três capturas",
+      "arquivos": [
+        "dados/bruto/contratos-2021-2022-07-12.csv",
+        "dados/bruto/contratos-2021-2025-04-21.csv",
+        "dados/bruto/contratos-2021-2026-12-04.csv"
+      ],
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS contratos FROM read_csv('dados/bruto/contratos-2021-2022-07-12.csv', delim = ';', header = true, all_varchar = true)"
+        }
+      ]
+    },
+    {
+      "ordem": 3,
+      "titulo": "Carregue as capturas",
+      "sem_lacunas": ["sql/01_staging.sql"],
+      "tabelas": {
+        "contratos_bruto": {
+          "IdOrgao": "VARCHAR",
+          "CnpjFornecedor": "VARCHAR",
+          "origem": "VARCHAR",
+          "filename": "VARCHAR"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS linhas FROM contratos_bruto"
+        },
+        {
+          "consulta": "SELECT COUNT(*) AS linhas FROM contratos_bruto WHERE origem IS NULL"
+        }
+      ]
+    },
+    {
+      "ordem": 4,
+      "titulo": "Limpe e troque os nomes por códigos",
+      "sem_lacunas": ["sql/02_limpar.sql"],
+      "tabelas": {
+        "stg_contratos": {
+          "captura": "DATE",
+          "id_orgao": "INTEGER",
+          "fornecedor": "VARCHAR",
+          "nome_codigo": "VARCHAR",
+          "data_celebracao": "DATE",
+          "valor_final": "DECIMAL"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT (SELECT COUNT(*) FROM contratos_bruto) - (SELECT COUNT(*) FROM stg_contratos) AS fora"
+        },
+        {
+          "consulta": "SELECT COUNT(*) AS contratos FROM stg_contratos WHERE valor_final > 1000000"
+        }
+      ]
+    },
+    {
+      "ordem": 5,
+      "titulo": "Um retrato por captura",
+      "sem_lacunas": ["sql/03_retrato.sql"],
+      "tabelas": {
+        "fornecedor_captura": {
+          "captura": "DATE",
+          "fornecedor": "VARCHAR",
+          "nome_codigo": "VARCHAR"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS linhas FROM fornecedor_captura"
+        }
+      ]
+    },
+    {
+      "ordem": 6,
+      "titulo": "Monte o histórico",
+      "sem_lacunas": ["sql/04_historico.sql"],
+      "tabelas": {
+        "dim_fornecedor": {
+          "sk_fornecedor": "BIGINT",
+          "fornecedor": "VARCHAR",
+          "nome_codigo": "VARCHAR",
+          "valido_de": "DATE",
+          "valido_ate": "DATE",
+          "atual": "BOOLEAN"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS versoes FROM dim_fornecedor"
+        },
+        {
+          "pergunta": "P1"
+        }
+      ]
+    },
+    {
+      "ordem": 7,
+      "titulo": "Ligue cada contrato à versão certa",
+      "sem_lacunas": ["sql/05_fato.sql"],
+      "tabelas": {
+        "fato_contrato": {
+          "captura": "DATE",
+          "sk_fornecedor": "BIGINT",
+          "valor_final": "DECIMAL"
+        },
+        "dim_fornecedor": {
+          "sk_fornecedor": "BIGINT",
+          "fornecedor": "VARCHAR",
+          "nome_codigo": "VARCHAR",
+          "valido_de": "DATE",
+          "valido_ate": "DATE",
+          "atual": "BOOLEAN"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS linhas FROM fato_contrato"
+        },
+        {
+          "pergunta": "P2"
+        },
+        {
+          "pergunta": "P3"
+        }
+      ]
+    },
+    {
+      "ordem": 8,
+      "titulo": "Compare as capturas e faça o gráfico",
+      "sem_lacunas": ["pipeline.py", "sql/06_grafico.sql"],
+      "arquivos": ["grafico.png"],
+      "tabelas": {
+        "stg_contratos": {
+          "captura": "DATE",
+          "id_orgao": "INTEGER",
+          "fornecedor": "VARCHAR",
+          "nome_codigo": "VARCHAR",
+          "data_celebracao": "DATE",
+          "valor_final": "DECIMAL"
+        }
+      },
+      "grafico": {
+        "arquivo": "sql/06_grafico.sql",
+        "colunas": ["captura", "valor_milhoes"]
+      },
+      "valores": [
+        {
+          "pergunta": "P4"
+        },
+        {
+          "pergunta": "P5"
+        },
+        {
+          "pergunta": "P6"
+        }
+      ]
+    }
+  ]
+}
